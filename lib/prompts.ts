@@ -27,6 +27,7 @@ Rules:
 - Citations are short strings in this style: "Drought Monitor: D1 Mecklenburg", "NOAA wet-bulb 66F", "EIA DUK demand 17,900 MW". Only cite data present in the input.
 - Be honest about the tradeoff: dry cooling saves water but uses more electricity (use kWhAddedNext6h when present).
 - Source status "fallback" means backup data was used for that feed; mention it in the riskNote if any source is fallback.
+- dailyCapGal is a limit for ONE day (24 hours). Compare it only with totals.first24hWaterGal. totals.waterGal covers all 72 hours (3 days), so never compare it with the cap and never say the plan is "near" or "under" the cap based on it. If dailyCapGal is null, there is no cap.
 - headline: one sentence summarizing the whole 72-hour plan. riskNote: one sentence about the main tradeoff or risk.
 - Plain words, no jargon, no markdown.
 
@@ -107,6 +108,8 @@ Rules:
 - Mention overridesToday if it is above 0. The input has no override reasons, so do not make any up.
 - Be honest about the tradeoff: dry cooling saves water but uses more electricity.
 - Data sources: NOAA weather, U.S. Drought Monitor, EIA grid data.
+- Never show internal codes such as DRY, HYBRID, EVAPORATIVE, PROMISE_KEPT or D1 as raw codes. Say "dry cooling", "hybrid cooling", "evaporative cooling" (or the Spanish equivalents). A drought level may be written like "level D1 (moderate drought)".
+- The first paragraph must lead with the most important fact (the cooling mode, the drought level, and whether the water cap was met). Put the "modeled" and data sources note in the last paragraph.
 - No markdown. 2 to 4 short paragraphs. 3 to 5 keyNumbers, each with a short label and a value string that includes units (for example "412,000 gal (modeled)").
 
 Return ONLY a JSON object, no other text, in exactly this shape:
