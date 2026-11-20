@@ -61,13 +61,13 @@ Data centers cool their servers in one of two ways. Evaporative cooling uses a l
 
 ## 2. The demo moment (build this first)
 
-The operator screen shows a normal 72-hour plan, mostly evaporative cooling (blue). Someone sets the What-If drought level to **D1 (moderate drought, orange on the real Drought Monitor map)**. The plan instantly re-plans: hours flip to dry cooling (orange), except a few grid-peak hours that become hybrid. AI cards explain each switch with real numbers. The operator clicks **Approve plan**. We switch to the public screen: the water counter drops under the drought cap, the badge shows green **Promise Kept**, and the new ledger entry appears with its hash and a "Ledger verified" check.
+The operator screen shows a normal 72-hour plan, mostly evaporative cooling (blue). Because it is November and Charlotte is cool, we click the **July heat wave** preset (heat +30F, drought D1, grid peak on afternoons). The drought level becomes **D1 (moderate drought, orange on the real Drought Monitor map)**. The plan instantly re-plans: hours flip to dry cooling (orange), except a few grid-peak hours that become hybrid. AI cards explain each switch with real numbers. The operator clicks **Approve plan**. We switch to the public screen: the water counter drops under the drought cap, the badge shows green **Promise Kept**, and the new ledger entry appears with its hash and a "Ledger verified" check.
 
 ### Demo script (about 60 to 90 seconds)
 
 1. Open the live Vercel link. Show the Operator view: live Charlotte weather, grid demand and drought status, with the 72-hour plan.
 2. Point at one AI explanation card.
-3. In the What-If panel, set Drought to **D1**. Watch the plan flip.
+3. In the What-If panel, click **July heat wave**. A "Simulated" tag appears. Watch the plan flip.
 4. Read one new AI card out loud.
 5. Override one hour to show human control: pick a mode, type a reason (required).
 6. Click **Approve plan**.
@@ -136,6 +136,8 @@ lib/
   engine.ts                    Lonzo     Mode decision rules and buildPlanHours (pure functions)
   constants.ts                 Lonzo     Facility and price constants
   mock-data.ts                 Lonzo     Fake Plan, cards, status, ledger rows for the UI
+app/demo-meter/page.tsx        Lonzo     Stretch goal 1: fake meter face for demo photos
+app/api/meter-check/route.ts   Isa       Stretch goal 1: meter photo -> reading -> ledger
   supabase.ts                  Brandon   Supabase client
   ledger.ts                    Brandon   Hash chain helpers
 supabase/schema.sql            Brandon   Table definition
@@ -175,8 +177,8 @@ export interface HourPlan extends HourInput {
 
 export interface Scenario {
   drought: DroughtLevel | "LIVE";
-  heatOffsetF: number;               // 0 to 10, added to every hour's air temperature
-  gridStress: GridStress | "LIVE";
+  heatOffsetF: number;               // 0 to 30, added to every hour's air temperature
+  gridStress: GridStress | "LIVE" | "PEAK_AFTERNOONS"; // PEAK_AFTERNOONS = PEAK from 2 PM to 7 PM local, live elsewhere
 }
 
 export interface Plan {
@@ -221,7 +223,7 @@ export interface ExplainResult {
   riskNote: string;        // one sentence about the tradeoff, e.g. extra grid load
 }
 
-export type LedgerKind = "PLAN_APPROVED" | "OVERRIDE";
+export type LedgerKind = "PLAN_APPROVED" | "OVERRIDE" | "METER_CHECK"; // METER_CHECK is stretch goal 1
 
 export interface LedgerEntry {
   id: number;
@@ -339,8 +341,8 @@ If any source is `fallback`, the plan still renders, the Operator screen shows a
 All routes take and return JSON. On failure, `{ "error": "message" }` with 400 or 500.
 
 ### GET /api/plan?drought=LIVE&heat=0&grid=LIVE (Isa)
-Query params match `Scenario` (`drought`: LIVE, NONE, D0 to D4; `heat`: 0 to 10; `grid`: LIVE, NORMAL, ELEVATED, PEAK).
-Steps: fetch the three sources, build 72 `HourInput` (add `heat` to temperature, recompute wet-bulb, apply grid override), pick drought level (What-If or live), `buildPlanHours`, `summarize`.
+Query params match `Scenario` (`drought`: LIVE, NONE, D0 to D4; `heat`: 0 to 30; `grid`: LIVE, NORMAL, ELEVATED, PEAK, PEAK_AFTERNOONS).
+Steps: fetch the three sources, build 72 `HourInput` (add `heat` to temperature, recompute wet-bulb, apply grid override; for PEAK_AFTERNOONS set PEAK only for hours 14:00 to 18:59 local), pick drought level (What-If or live), `buildPlanHours`, `summarize`.
 Response: `Plan`.
 
 ### POST /api/plan/override is NOT needed
@@ -420,7 +422,7 @@ Design: clean, dark or light, high contrast. Colors: evaporative = blue, dry = o
 
 **Operator (`app/operator/page.tsx`)**
 - Header: "Charlotte, NC · Duke Energy Carolinas · Mecklenburg County", live status dots for NOAA, Drought Monitor, EIA (green live, yellow fallback). Yellow banner if any fallback.
-- **What-If panel**: Drought dropdown (Live, None, D0 to D4, with D1 labeled "D1 Moderate (orange)"), Heat slider (+0 to +10 F), Grid dropdown (Live, Normal, Elevated, Peak), Reset button. Changing any value re-fetches `/api/plan`.
+- **What-If panel**: a big **July heat wave** preset button (sets heat +30F, drought D1, grid PEAK_AFTERNOONS), Drought dropdown (Live, None, D0 to D4, with D1 labeled "D1 Moderate (orange)"), Heat slider (+0 to +30 F), Grid dropdown (Live, Normal, Elevated, Peak, Peak afternoons), Reset to live button. Changing any value re-fetches `/api/plan`. Whenever any value is not Live/0, show a clear amber **Simulated** tag next to the header so nobody mistakes it for real conditions.
 - **KPI row**: 72-hour water (gallons), cooling MWh, cost, average gal/kWh, today's water vs. drought cap (if any).
 - **72-hour timeline** (Recharts): colored mode band per hour, water gallons line, temperature line, grid stress shading for PEAK hours. Clicking an hour opens the override box.
 - **AI cards** (from `/api/explain`, loading skeleton while waiting): headline at top, then cards, then the risk note.
@@ -462,6 +464,7 @@ Pure TypeScript, no network, nothing can break.
 3. `lib/model.ts` (section 7 formulas).
 4. `lib/engine.ts` (section 7 rules).
 5. `scripts/check-engine.ts`.
+6. If done early: stretch goal 1 prep, `app/demo-meter/page.tsx` (section 17). This is the one page Lonzo owns outside `lib/`.
 
 **Done check:** `pnpm tsx scripts/check-engine.ts` prints: wet-bulb for 90F and 50% (should be about 75F), the ratio at 90F/50% (should be between 8 and 56), and for the same 72 fake hours, the plan with drought NONE vs. D1 (D1 must have far less water and mostly DRY hours). Then `pnpm tsc --noEmit` shows no errors.
 
@@ -517,6 +520,20 @@ Read PLAN.md and CLAUDE.md. I am Brandon. I am new to this, so explain each step
 ```
 
 ## 17. Stretch goals (only if everything above works)
+
+**Hard rule: start stretch goal 1 only if the core demo works end to end by about 1:45 into the build. Otherwise skip it.**
+
+### Stretch goal 1: Inspector meter check (computer vision)
+
+Story: the town does not just trust the operator's numbers. Sunita's inspector photographs the facility's cooling water meter, Claude reads the number from the photo, and the app compares it with what the operator reported. Match = "Independently verified." Mismatch = badge flips to "Variance Under Review."
+
+- **Lonzo (prep, can start any time, no dependencies):** `app/demo-meter/page.tsx`, a realistic-looking digital water meter face (big digits, "GALLONS TODAY", a fake serial number, "Cooling Tower Makeup Water") that shows the number from the URL, e.g. `/demo-meter?gal=184250`. Open it on a phone or second screen and photograph it with the laptop camera to make demo photos: one matching the current `todayWaterGal`, one 30% higher.
+- **Isa:** `app/api/meter-check/route.ts`. Request `{ "image": "<base64>", "mediaType": "image/jpeg" }`. Claude vision reads the meter and returns JSON `{ "isMeter": boolean, "readingGal": number | null, "confidence": "high" | "medium" | "low" }`. The route gets `todayWaterGal` from `/api/status` logic (import Brandon's helper or call the route), computes `diffPct`, sets `match = diffPct <= 5`, then saves a ledger entry through Brandon's insert helper with kind `METER_CHECK`, reason `"Inspector photo: read X gal, reported Y gal (Z% diff)"`. Response: `{ "isMeter": true, "readingGal": 184250, "reportedGal": 183900, "diffPct": 0.2, "match": true, "entryHash": "..." }`. If `isMeter` is false, return it without saving.
+- **Brandon:** allow kind `METER_CHECK` in the ledger (payload can be `{ readingGal, reportedGal, diffPct, match }`), export a small `insertLedgerEntry()` helper from `lib/ledger.ts` that Isa can call, and in `/api/status`: if the latest METER_CHECK has `match: false`, badge = `VARIANCE_UNDER_REVIEW`; add `lastMeterCheck: { match: boolean; at: string } | null` to the status response.
+- **Emanuel:** on the Public page, an **Inspector meter check** card with a "Take or upload meter photo" button (`<input type="file" accept="image/*" capture="environment">`, resize to about 1024 px, base64), a loading state ("Reading the meter..."), and the result: green "Independently verified: meter 184,250 gal vs. reported 183,900 gal" or amber "Mismatch: 30% above reported, under review." Show a small "Verified by inspector" check next to the badge when the latest check matched.
+- **Demo line:** "The town doesn't have to take our word for it." Snap the matching photo (green), then the mismatched one (badge turns amber).
+
+### Other stretch goals
 
 1. Printable one-page monthly summary (English/Spanish) using the browser print dialog.
 2. "Ask Water Watch" box on the Operator screen for what-if questions in plain English.

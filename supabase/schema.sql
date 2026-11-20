@@ -1,0 +1,1 @@
+-- Placeholder (skeleton). Owner: Brandon. Ledger table, PLAN.md section 11.

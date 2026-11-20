@@ -8,9 +8,9 @@ Repo: https://github.com/Tobi3333A/gridpilot (local folder `gridpilot`). The pro
 Next.js 16 App Router with React 19, TypeScript and Tailwind 4, pnpm (never npm), Recharts, Claude API via @anthropic-ai/sdk (model claude-sonnet-5-5), Supabase (one table: ledger), Node crypto for SHA-256, deployed on Vercel.
 
 ## File ownership (only edit files your person owns)
-- Isa: lib/types.ts, lib/sources/*, lib/claude.ts, lib/prompts.ts, app/api/plan, app/api/explain, app/api/report, README.md
+- Isa: lib/types.ts, lib/sources/*, lib/claude.ts, lib/prompts.ts, app/api/plan, app/api/explain, app/api/report, app/api/meter-check (stretch), README.md
 - Emanuel: app/page.tsx, app/operator/, app/public/, app/layout.tsx, app/globals.css, components/
-- Lonzo: lib/constants.ts, lib/model.ts, lib/engine.ts, lib/mock-data.ts, scripts/check-engine.ts
+- Lonzo: lib/constants.ts, lib/model.ts, lib/engine.ts, lib/mock-data.ts, scripts/check-engine.ts, app/demo-meter/ (stretch)
 - Brandon: supabase/schema.sql, lib/supabase.ts, lib/ledger.ts, app/api/ledger, app/api/status
 
 If a change is needed in someone else's file, stop and tell the user instead of editing it.
