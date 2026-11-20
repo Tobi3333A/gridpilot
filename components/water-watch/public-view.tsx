@@ -1,35 +1,32 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { DroughtLevel, Lang, PublicReport, PublicStatus } from "@/lib/types";
-import { getLedger, getLedgerVerification, getPublicReport, getPublicStatus } from "./api";
-import { downloadDemoCsv, downloadLiveCsv, publicDemoSnapshot, readDemoRecords, verifyDemo, type VerifyResult } from "./history";
-import { Footer, Icon, localTime, ModePill, modeNames, number, SiteHeader, workspaceHref } from "./site";
+import { getLedger, getLedgerVerification, getPublicReport, getPublicStatus, type VerifyResult } from "./api";
+import { downloadLedgerCsv } from "./history";
+import { Footer, Icon, localTime, ModePill, modeNames, number, SiteHeader } from "./site";
 import { WaterChart } from "./chart";
 
 const copy = {
   en: {
     location: "Mecklenburg County · Charlotte, NC", title: "Community water outlook",
     subtitle: "Projected cooling water use and the facility’s record of operating decisions.",
-    simulation: "Simulation workspace", simulationNote: "This outlook uses simulated inputs and approvals saved in this browser.",
-    live: "Open live outlook", openSimulation: "Open simulation",
     promise: "Promise Kept", variance: "Variance Under Review", noForecast: "No published forecast",
     loading: "Loading the water outlook", statusError: "Water outlook unavailable",
     staleStatus: "Water outlook updates are unavailable. Showing the last successful result from",
     statusUnavailable: "The water outlook service is unavailable. Check again shortly.",
-    simUnavailable: "The browser’s simulation history could not be read.",
     empty: "The latest cooling forecast will appear here when an operator approves it.",
-    emptySimulation: "Approve a cooling schedule in this workspace to see its projected water use.",
-    operator: "Open simulation controls", retry: "Retry", retrying: "Checking…",
+    retry: "Retry", retrying: "Checking…",
     water: "Projected cooling water", first24: "First 24 hours of the forecast", modeled: "Modeled",
+    forecastBasis: "Forecasts use modeled figures and may reflect What-If conditions.",
     cap: "Drought cap", noCap: "No modeled drought cap", capUsed: "of cap used", approved: "Approved",
-    mode: "Current cooling mode", firstMode: "First scheduled mode", drought: "Drought level",
+    mode: "Current cooling mode", drought: "Drought level",
     ratio: "Evaporative cooling trade-off", ratioDetail: "Additional water per kWh saved versus dry cooling",
-    electricity: "Cooling electricity", overrides: "Operator overrides",
+    electricity: "Cooling electricity", overrides: "Operator overrides today",
     newerOverride: "The outlook includes an operator override. The hourly chart shows the last approved schedule.",
     forecast: "Published 72-hour forecast", hour: "Hour", perHour: "Water (gal)", scheduledMode: "Scheduled cooling mode",
     awaitingForecast: "Loading the approved forecast details…",
+    waitingForApproval: "Hourly forecast data appears after a schedule is approved.",
     noForecastDetails: "Hourly detail is unavailable for this approval.",
     forecastData: "View hourly forecast data", reportType: "Community summary", generated: "AI-assisted",
     reportTitle: "Cooling water and drought limits",
@@ -47,24 +44,22 @@ const copy = {
   es: {
     location: "Condado de Mecklenburg · Charlotte, NC", title: "Pronóstico de agua para la comunidad",
     subtitle: "Consumo previsto de agua para refrigeración y registro de decisiones operativas de la instalación.",
-    simulation: "Espacio de simulación", simulationNote: "Este pronóstico utiliza datos simulados y aprobaciones guardadas en este navegador.",
-    live: "Abrir pronóstico operativo", openSimulation: "Abrir simulación",
     promise: "Promesa cumplida", variance: "Desviación en revisión", noForecast: "Sin pronóstico publicado",
     loading: "Cargando el pronóstico de agua", statusError: "Pronóstico de agua no disponible",
     staleStatus: "No se pudo actualizar el pronóstico. Se muestran los últimos datos recibidos el",
     statusUnavailable: "El servicio de pronóstico de agua no está disponible. Inténtalo de nuevo en breve.",
-    simUnavailable: "No se pudo leer el historial de simulación del navegador.",
     empty: "El pronóstico de refrigeración aparecerá aquí cuando el operador lo apruebe.",
-    emptySimulation: "Aprueba un programa de refrigeración en este espacio para ver el consumo previsto de agua.",
-    operator: "Abrir controles de simulación", retry: "Reintentar", retrying: "Comprobando…",
+    retry: "Reintentar", retrying: "Comprobando…",
     water: "Agua prevista para refrigeración", first24: "Primeras 24 horas del pronóstico", modeled: "Estimado",
+    forecastBasis: "Las cifras del pronóstico son estimaciones y pueden reflejar escenarios hipotéticos.",
     cap: "Límite por sequía", noCap: "Sin límite por sequía en el modelo", capUsed: "del límite utilizado", approved: "Aprobado",
-    mode: "Modo actual de refrigeración", firstMode: "Primer modo programado", drought: "Nivel de sequía",
+    mode: "Modo actual de refrigeración", drought: "Nivel de sequía",
     ratio: "Consumo en modo evaporativo", ratioDetail: "Agua adicional por kWh ahorrado frente al modo seco",
-    electricity: "Electricidad para refrigeración", overrides: "Cambios del operador",
+    electricity: "Electricidad para refrigeración", overrides: "Cambios del operador hoy",
     newerOverride: "El pronóstico incluye un cambio del operador. El gráfico por hora muestra el último programa aprobado.",
     forecast: "Pronóstico publicado de 72 horas", hour: "Hora", perHour: "Agua (gal)", scheduledMode: "Modo de refrigeración programado",
     awaitingForecast: "Cargando los detalles del pronóstico aprobado…",
+    waitingForApproval: "Los datos por hora se mostrarán cuando se apruebe un programa.",
     noForecastDetails: "No están disponibles los datos por hora para esta aprobación.",
     forecastData: "Ver datos por hora", reportType: "Resumen para la comunidad", generated: "Con asistencia de IA",
     reportTitle: "Agua para refrigeración y límites por sequía",
@@ -92,25 +87,18 @@ const dateAndTime: Intl.DateTimeFormatOptions = {
   month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short",
 };
 
-async function loadSimulation() {
-  return publicDemoSnapshot(readDemoRecords());
-}
-
 function sameStatus(left: PublicStatus, right: PublicStatus) {
   return JSON.stringify(left) === JSON.stringify(right);
 }
 
 function useResource<T>(
   load: (signal: AbortSignal) => Promise<T>,
-  enabled: boolean,
-  local = false,
   equal?: (previous: T, next: T) => boolean,
 ) {
   const [resource, setResource] = useState<Resource<T>>({ phase: "loading", value: null, receivedAt: "" });
   const [attempt, setAttempt] = useState(0);
   const [retrying, setRetrying] = useState(false);
   useEffect(() => {
-    if (!enabled) return;
     let active: AbortController | undefined;
     let stopped = false;
     const refresh = async () => {
@@ -138,17 +126,15 @@ function useResource<T>(
     };
     void refresh();
     const refreshWhenVisible = () => { if (!document.hidden) void refresh(); };
-    const timer = local ? undefined : window.setInterval(refreshWhenVisible, 10_000);
+    const timer = window.setInterval(refreshWhenVisible, 10_000);
     document.addEventListener("visibilitychange", refreshWhenVisible);
-    if (local) window.addEventListener("storage", refreshWhenVisible);
     return () => {
       stopped = true;
       active?.abort();
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", refreshWhenVisible);
-      if (local) window.removeEventListener("storage", refreshWhenVisible);
     };
-  }, [attempt, enabled, equal, load, local]);
+  }, [attempt, equal, load]);
   const retry = () => {
     setRetrying(true);
     setAttempt((value) => value + 1);
@@ -172,16 +158,13 @@ function summary(status: PublicStatus, lang: Lang): PublicReport {
   return { title: copy[lang].reportTitle, paragraphs, keyNumbers: [] };
 }
 
-export function PublicView({ simulation }: { simulation: boolean }) {
+export function PublicView() {
   const [lang, setLang] = useState<Lang>("en");
-  const fixture = useResource(loadSimulation, simulation, true);
-  const outlook = useResource(getPublicStatus, !simulation, false, sameStatus);
-  const ledger = useResource(getLedger, !simulation);
-  const outlookResource = simulation ? fixture : outlook;
-  const ledgerResource = simulation ? fixture : ledger;
-  const status = simulation ? fixture.value?.status : outlook.value;
-  const entries = (simulation ? fixture.value?.entries : ledger.value) ?? [];
-  const hasForecast = status != null && status.badge !== "NO_PLAN" && status.lastApprovedAt !== null;
+  const outlookResource = useResource(getPublicStatus, sameStatus);
+  const ledgerResource = useResource(getLedger);
+  const status = outlookResource.value;
+  const entries = ledgerResource.value ?? [];
+  const hasForecast = status !== null && status.badge !== "NO_PLAN";
   const [report, setReport] = useState<{ status: PublicStatus; lang: Lang; data: PublicReport }>();
   const [verified, setVerified] = useState<{ hash: string; result: VerifyResult | "pending" | "error" }>();
   const [csv, setCsv] = useState<"pending" | "ready" | "error">();
@@ -190,11 +173,11 @@ export function PublicView({ simulation }: { simulation: boolean }) {
   const words = copy[lang];
 
   const approvedAt = status?.lastApprovedAt;
-  const published = simulation ? fixture.value?.approved?.entry : entries.find(
+  const published = entries.find(
     (entry) => entry.kind === "PLAN_APPROVED" && entry.created_at === approvedAt,
   );
-  const currentDecision = !simulation && approvedAt ? entries.find((entry) => entry.hash === status?.latestEntryHash) : undefined;
-  const includesOverride = currentDecision?.kind === "OVERRIDE" && Date.parse(currentDecision.created_at) > Date.parse(approvedAt ?? "");
+  const currentDecision = entries.find((entry) => entry.hash === status?.latestEntryHash);
+  const includesOverride = currentDecision?.kind === "OVERRIDE";
   const badge = status?.badge === "PROMISE_KEPT" ? words.promise : words.variance;
   const cap = status?.dailyCapGal ?? null;
   const capUsed = hasForecast && cap !== null && cap > 0 ? status.todayWaterGal / cap : null;
@@ -206,9 +189,9 @@ export function PublicView({ simulation }: { simulation: boolean }) {
   const logReady = ledgerResource.phase === "ready" && entries.length > 0;
 
   useEffect(() => {
-    if (simulation || !hasForecast) return;
+    if (!hasForecast) return;
     const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 20_000);
+    const timer = window.setTimeout(() => controller.abort(), 65_000);
     void getPublicReport(status, lang, controller.signal).then((data) => {
       if (!controller.signal.aborted) setReport({ status, lang, data });
     }).catch(() => {
@@ -218,7 +201,7 @@ export function PublicView({ simulation }: { simulation: boolean }) {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [simulation, hasForecast, status, lang]);
+  }, [hasForecast, status, lang]);
 
   useEffect(() => () => {
     requestVerify.current?.abort();
@@ -237,7 +220,7 @@ export function PublicView({ simulation }: { simulation: boolean }) {
     }, 12_000);
     setVerified({ hash, result: "pending" });
     try {
-      const result = simulation ? await verifyDemo() : await getLedgerVerification(controller.signal);
+      const result = await getLedgerVerification(controller.signal);
       if (!controller.signal.aborted) setVerified({ hash, result });
     } catch {
       if (!controller.signal.aborted) setVerified({ hash, result: "error" });
@@ -258,8 +241,7 @@ export function PublicView({ simulation }: { simulation: boolean }) {
     }, 15_000);
     setCsv("pending");
     try {
-      if (simulation) downloadDemoCsv(entries);
-      else await downloadLiveCsv(controller.signal);
+      await downloadLedgerCsv(controller.signal);
       if (!controller.signal.aborted) setCsv("ready");
     } catch {
       if (!controller.signal.aborted) setCsv("error");
@@ -274,7 +256,7 @@ export function PublicView({ simulation }: { simulation: boolean }) {
 
   return (
     <div lang={lang}>
-      <SiteHeader active="public" lang={lang} simulation={simulation} />
+      <SiteHeader active="public" lang={lang} />
       <main id="main" tabIndex={-1} className="site-width dashboard public-page">
         <div className="dashboard-banner public-banner">
           <div>
@@ -287,11 +269,6 @@ export function PublicView({ simulation }: { simulation: boolean }) {
             <button lang="es" type="button" aria-pressed={lang === "es"} onClick={() => setLang("es")}>Español</button>
           </div>
         </div>
-        {simulation && <div className="notice public-workspace">
-          <span className="tag tag-amber">{words.simulation}</span>
-          <span>{words.simulationNote}</span>
-          <Link href={workspaceHref("public", false)} className="text-link">{words.live}</Link>
-        </div>}
         {staleOutlook && <div className="notice notice-amber resource-notice" role="status">
           <span>{words.staleStatus} <time dateTime={outlookResource.receivedAt}>{time(outlookResource.receivedAt)}</time>.</span>
           <button type="button" className="button button-outline" onClick={outlookResource.retry} disabled={outlookResource.retrying}>{outlookResource.retrying ? words.retrying : words.retry}</button>
@@ -306,20 +283,19 @@ export function PublicView({ simulation }: { simulation: boolean }) {
               <div className="water-total"><strong>{number(status.todayWaterGal, 0, lang)}</strong> <span>gal</span></div>
               <p>{words.first24} · {words.modeled}</p>
               <p className="water-cap">{cap === null ? words.noCap : `${words.cap} · ${number(cap, 0, lang)} gal`}</p>
+              <small>{words.forecastBasis}</small>
               {status.lastApprovedAt && <small>{words.approved} <time dateTime={status.lastApprovedAt}>{time(status.lastApprovedAt)}</time></small>}
             </> : outlookResource.phase === "loading" ? <>
               <h2 id="water-outlook" role="status">{words.loading}</h2>
             </> : outlookResource.phase === "unavailable" ? <>
               <h2 id="water-outlook">{words.statusError}</h2>
-              <p role="status">{simulation ? words.simUnavailable : words.statusUnavailable}</p>
+              <p role="status">{words.statusUnavailable}</p>
               <div className="ledger-actions">
                 <button type="button" className="button button-dark" onClick={outlookResource.retry} disabled={outlookResource.retrying}>{outlookResource.retrying ? words.retrying : words.retry}</button>
-                {!simulation && <Link href={workspaceHref("public", true)} className="button button-outline">{words.openSimulation}</Link>}
               </div>
             </> : <>
               <h2 id="water-outlook">{words.noForecast}</h2>
-              <p>{simulation ? words.emptySimulation : words.empty}</p>
-              {simulation && <Link href={workspaceHref("operator", true, "july")} className="button button-dark"><Icon name="sliders" /> {words.operator}</Link>}
+              <p>{words.empty}</p>
             </>}
           </div>
           <div className="tank-visual" aria-hidden={capUsed === null || undefined} role={capUsed === null ? undefined : "meter"}
@@ -342,9 +318,9 @@ export function PublicView({ simulation }: { simulation: boolean }) {
         </section>
 
         {hasForecast && <>
-          {includesOverride && <div className="notice">{words.newerOverride}</div>}
+          {includesOverride && approvedAt && <div className="notice">{words.newerOverride}</div>}
           <div className="metrics-grid public-metrics">
-            <div className="metric"><span className="metric-name"><Icon name="server" /> {simulation ? words.firstMode : words.mode}</span><div>{status.currentMode ? <ModePill mode={status.currentMode} lang={lang} /> : "—"}</div></div>
+            <div className="metric"><span className="metric-name"><Icon name="server" /> {words.mode}</span><div>{status.currentMode ? <ModePill mode={status.currentMode} lang={lang} /> : "—"}</div></div>
             <div className="metric"><span className="metric-name"><Icon name="sun" /> {words.drought}</span><div><strong>{status.droughtLevel ? words.droughts[status.droughtLevel] : "—"}</strong></div></div>
             <div className="metric"><span className="metric-name"><Icon name="wave" /> {words.ratio}</span><div><strong>{number(status.avgRatioGalPerKWh, 1, lang)}</strong> <span>gal/kWh</span></div><small>{words.ratioDetail} · {words.modeled}</small></div>
             <div className="metric"><span className="metric-name"><Icon name="bolt" /> {words.electricity}</span><div><strong>{number(status.todayCoolingMWh, 1, lang)}</strong> <span>MWh</span></div><small>{words.modeled}</small></div>
@@ -371,7 +347,7 @@ export function PublicView({ simulation }: { simulation: boolean }) {
                     </table>
                   </div>
                 </details>
-              </> : <p role="status">{ledgerResource.phase === "loading" ? words.awaitingForecast : words.noForecastDetails}</p>}
+              </> : <p role="status">{!approvedAt ? words.waitingForApproval : ledgerResource.phase === "loading" ? words.awaitingForecast : words.noForecastDetails}</p>}
             </section>
             {displayReport && <section className="panel community-report" aria-labelledby="community-summary-heading">
               <div className="panel-heading"><p className="eyebrow">{words.reportType}{generated ? ` · ${words.generated}` : ""}</p><h2 id="community-summary-heading">{displayReport.title}</h2></div>
@@ -417,7 +393,7 @@ export function PublicView({ simulation }: { simulation: boolean }) {
           {ledgerResource.phase === "ready" && entries.length === 0 && <p className="empty-ledger">{words.emptyLedger}</p>}
         </section>
       </main>
-      <Footer lang={lang} simulation={simulation} />
+      <Footer lang={lang} />
     </div>
   );
 }

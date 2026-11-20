@@ -1,11 +1,11 @@
 import Image from "next/image";
 import Link from "next/link";
+import { IT_LOAD_KW } from "@/lib/constants";
 import { CoolingIllustration } from "@/components/water-watch/cooling-illustration";
 import { LandingScenario } from "@/components/water-watch/landing-scenario";
-import { Footer, Icon, SiteHeader, workspaceHref } from "@/components/water-watch/site";
+import { julyForecastHref } from "@/components/water-watch/scenario";
+import { Footer, Icon, number, SiteHeader } from "@/components/water-watch/site";
 import "@/components/water-watch/landing.css";
-
-const simulator = workspaceHref("operator", true, "july");
 
 export default function Home() {
   return (
@@ -25,7 +25,7 @@ export default function Home() {
                 <Link href="/operator" className="button button-glass">Open Cooling Operations</Link>
               </div>
             </div>
-            <div className="landing-hero-facility"><Icon name="server" /><span><strong>120 MW</strong><small>Modeled IT load</small></span></div>
+            <div className="landing-hero-facility"><Icon name="server" /><span><strong>{number(IT_LOAD_KW / 1000, 1)} MW</strong><small>Modeled IT load</small></span></div>
           </div>
         </section>
 
@@ -89,8 +89,8 @@ export default function Home() {
             fill unoptimized />
           <div className="landing-wrap landing-closing-inner">
             <h2 id="closing-title">Build a cooling schedule for a heat wave.</h2>
-            <p>Adjust the drought level, temperature, or grid stress in the simulator.</p>
-            <Link href={simulator} className="button button-mint"><Icon name="sliders" /> Open the July simulation</Link>
+            <p>Adjust the drought level, temperature, or grid stress in Cooling Operations.</p>
+            <Link href={julyForecastHref} className="button button-mint"><Icon name="sliders" /> Open July What-If</Link>
           </div>
         </section>
       </main>

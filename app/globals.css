@@ -141,8 +141,6 @@ main:focus { outline: none; }
 .notice { padding: 8px 12px; margin: 0 0 12px; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; background: #e8f0ed; border: 1px solid #d9e7df; color: #365a50; border-radius: 8px; font-size: .86rem; line-height: 1.4; }
 .notice-green { background: #e8f5ec; border-color: #c9e8d4; color: #15543b; }
 .notice-amber { background: #fbefdb; border-color: #efd7b2; color: #73491f; }
-.operator-notice-actions { margin-top: 13px; }
-.operator-notice-actions .text-link, .public-workspace .text-link { margin-left: auto; }
 .operator-context { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px 15px; color: var(--muted); font-size: .88rem; margin: 3px 0 12px; }
 .operator-context .icon { margin-right: 3px; color: #277460; }
 .resource-notice { justify-content: space-between; }
@@ -359,7 +357,6 @@ td code { color: #235a4b; font-size: .79rem; }
   .water-chart { height: 195px; }
   .override-fields, .explanation-grid { grid-template-columns: 1fr; }
   .hour-conditions { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .operator-notice-actions .text-link, .public-workspace .text-link { margin-left: 0; }
 }
 @media (max-width: 365px) {
   .landing-header nav a:first-child { display: none; }

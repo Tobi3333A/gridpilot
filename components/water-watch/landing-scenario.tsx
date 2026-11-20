@@ -2,19 +2,24 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { buildPlanHours, summarize } from "@/lib/engine";
+import { MOCK_PLAN_D1 } from "@/lib/mock-data";
 import type { CoolingMode, Plan } from "@/lib/types";
-import { demoPlan, julyHeat } from "./demo";
-import { Icon, modeNames, modes, number, workspaceHref } from "./site";
+import { julyForecastHref } from "./scenario";
+import { Icon, modeNames, modes, number } from "./site";
+
+const noDroughtHours = buildPlanHours(MOCK_PLAN_D1.hours, "NONE");
+const noDrought = summarize(noDroughtHours, "NONE");
 
 const choices = [
-  { key: "NONE", label: "No drought limit", plan: demoPlan({ ...julyHeat, drought: "NONE" }) },
-  { key: "D1", label: "D1 drought limit", plan: demoPlan(julyHeat) },
+  { key: "NONE", label: "No drought limit", plan: { hours: noDroughtHours, ...noDrought } },
+  { key: "D1", label: "D1 drought limit", plan: MOCK_PLAN_D1 },
 ] as const;
 
 const baselineWater = choices[0].plan.totals.first24hWaterGal;
 const cappedWater = choices[1].plan.totals.first24hWaterGal;
 const modeledLimit = choices[1].plan.dailyCapGal ?? 0;
-const barScale = Math.ceil(baselineWater / 100_000) * 100_000;
+const barScale = Math.ceil(Math.max(baselineWater, cappedWater, modeledLimit, 100_000) / 100_000) * 100_000;
 const scaleLabel = new Intl.NumberFormat("en-US", { notation: "compact" }).format(barScale);
 const avoidedWater = 100 * (1 - cappedWater / baselineWater);
 
@@ -39,8 +44,8 @@ export function LandingScenario() {
       <div className="landing-case-copy">
         <p className="landing-case-eyebrow"><Icon name="sun" /> July heat-wave simulation</p>
         <h2 id="case-title">What changes when water is capped?</h2>
-        <p>Apply a modeled 500,000-gallon limit. Temperature and grid demand stay the same, so you can see the effect of the drought constraint.</p>
-        <Link href={workspaceHref("operator", true, "july")} className="button button-mint"><Icon name="sliders" /> Open the full simulator</Link>
+        <p>Apply a modeled {number(modeledLimit)}-gallon limit to this example. Temperature and grid demand stay the same, so you can see the effect of the drought constraint.</p>
+        <Link href={julyForecastHref} className="button button-mint"><Icon name="sliders" /> Open July What-If</Link>
       </div>
       <div className="landing-case-study">
         <div className="landing-case-toggle" role="group" aria-label="Drought scenario">
@@ -55,7 +60,7 @@ export function LandingScenario() {
         </div>
         <div aria-hidden="true">
           <div className="landing-case-scale-track">
-            <span className="landing-case-scale-fill" data-under={droughtApplied} style={{ width: `${water / barScale * 100}%` }} />
+            <span className="landing-case-scale-fill" data-under={water <= modeledLimit} style={{ width: `${water / barScale * 100}%` }} />
             <span className="landing-case-cap-marker" style={{ left: `${modeledLimit / barScale * 100}%` }} />
           </div>
           <div className="landing-case-scale-labels"><span>0 gal</span><span>D1 limit · {number(modeledLimit)} gal</span><span>{scaleLabel} gal</span></div>
