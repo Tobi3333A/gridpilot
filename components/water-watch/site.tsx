@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { CoolingMode, Lang } from "@/lib/types";
+import { julyForecastHref } from "./scenario";
 
 const paths = {
   drop: "M12 3c2 3.7 6 7.4 6 11a6 6 0 0 1-12 0c0-3.6 4-7.3 6-11ZM9 15c.2 1.3 1.2 2.3 2.5 2.5",
@@ -50,25 +51,17 @@ export function ModePill({ mode, lang = "en" }: { mode: CoolingMode; lang?: Lang
 
 type WorkspaceView = "operator" | "public";
 
-export function workspaceHref(view: WorkspaceView, simulation: boolean, scenario?: "july") {
-  if (!simulation) return `/${view}`;
-  return `/${view}?workspace=simulation${scenario ? `&scenario=${scenario}` : ""}`;
-}
-
-export function SiteHeader({ active, lang = "en", simulation = false, onNavigate }: {
+export function SiteHeader({ active, lang = "en", onNavigate }: {
   active: "home" | WorkspaceView;
   lang?: Lang;
-  simulation?: boolean;
   onNavigate?: (href: string) => boolean;
 }) {
   const landing = active === "home";
   const tabs = landing
     ? [["how", "#how-it-works", "How it works"], ["scenario", "#drought-scenario", "Drought scenario"], ["public", "/public", "Community water"]]
     : lang === "es"
-    ? [["home", "/", "Inicio"], ["operator", workspaceHref("operator", simulation), simulation ? "Simulador" : "Operaciones"],
-      ["public", workspaceHref("public", simulation), simulation ? "Informe simulado" : "Vista pública"]]
-    : [["home", "/", "Overview"], ["operator", workspaceHref("operator", simulation), simulation ? "Simulator" : "Operations"],
-      ["public", workspaceHref("public", simulation), simulation ? "Simulation report" : "Community water"]];
+    ? [["home", "/", "Inicio"], ["operator", "/operator", "Operaciones"], ["public", "/public", "Vista pública"]]
+    : [["home", "/", "Overview"], ["operator", "/operator", "Operations"], ["public", "/public", "Community water"]];
   const guard = onNavigate
     ? (href: string) => (event: { preventDefault: () => void }) => { if (!onNavigate(href)) event.preventDefault(); }
     : undefined;
@@ -81,19 +74,18 @@ export function SiteHeader({ active, lang = "en", simulation = false, onNavigate
           {tabs.map(([id, url, label]) => <Link key={id} href={url} onNavigate={guard?.(url)} aria-current={active === id ? "page" : undefined}>{label}</Link>)}
         </nav>
         {landing
-          ? <Link href={workspaceHref("operator", true, "july")} className="button button-dark landing-launch"><Icon name="sliders" /> Open simulator</Link>
+          ? <Link href={julyForecastHref} className="button button-dark landing-launch"><Icon name="sliders" /> Open July What-If</Link>
           : <span className="header-location"><Icon name="pin" /> Charlotte, NC</span>}
       </div>
     </header>
   );
 }
 
-export function Footer({ lang = "en", simulation = false }: { lang?: Lang; simulation?: boolean }) {
-  const description = simulation
-    ? { en: "Simulated conditions and modeled facility estimates. Simulation records stay in this browser.",
-      es: "Condiciones simuladas y datos estimados de la instalación. Los registros de simulación se guardan en este navegador." }
-    : { en: "Forecast inputs include NOAA, the U.S. Drought Monitor, and EIA-930. Facility water and energy figures are modeled.",
-      es: "El pronóstico usa datos de NOAA, U.S. Drought Monitor y EIA-930. Las cifras de agua y energía de la instalación son estimaciones." };
+export function Footer({ lang = "en" }: { lang?: Lang }) {
+  const description = {
+    en: "Forecast inputs include NOAA, the U.S. Drought Monitor, and EIA-930. Facility water and energy figures are modeled.",
+    es: "El pronóstico usa datos de NOAA, U.S. Drought Monitor y EIA-930. Las cifras de agua y energía de la instalación son estimaciones.",
+  };
   return <footer className="site-width site-footer">
     <span className="footer-brand"><Icon name="wave" /> Water Watch</span>
     <p>{description[lang]}</p>

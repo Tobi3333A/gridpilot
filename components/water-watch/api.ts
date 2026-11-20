@@ -145,4 +145,4 @@ export const getLedger = async (signal?: AbortSignal) => (await request("/api/le
 export const getPublicReport = (status: PublicStatus, lang: Lang, signal?: AbortSignal) =>
   request("/api/report", isReport, jsonPost({ status, lang }, signal));
 export const getLedgerVerification = (signal?: AbortSignal) => request("/api/ledger/verify", isVerification, { signal });
-export const writeLedgerEntry = (body: object) => request("/api/ledger", isLedgerEntry, jsonPost(body));
+export const writeLedgerEntry = (body: object, signal?: AbortSignal) => request("/api/ledger", isLedgerEntry, jsonPost(body, signal));
